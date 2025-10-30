@@ -35,6 +35,8 @@ interface PaymentVerification {
   createdAt: string;
 }
 
+
+
 export default function ProfilePage() {
   const { user, logout } = useAuth();
   const router = useRouter();
@@ -43,6 +45,7 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedKundali, setSelectedKundali] = useState<SavedKundali | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [canChatWithAstrologer, setCanChatWithAstrologer] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -51,6 +54,7 @@ export default function ProfilePage() {
     }
     loadSavedKundalis();
     loadPaymentVerifications();
+    loadUserChatStatus();
   }, [user, router]);
 
   const loadSavedKundalis = () => {
@@ -76,9 +80,31 @@ export default function ProfilePage() {
       }
     } catch (error) {
       console.error('Error loading payment verifications:', error);
+    }
+  };
+
+  const loadUserChatStatus = async () => {
+    try {
+      if (!user?.id) return;
+
+      const response = await fetch(`/api/user/chat-status?userId=${user.id}`);
+      if (response.ok) {
+        const data = await response.json();
+        setCanChatWithAstrologer(data.canChatWithAstrologer);
+      } else {
+        console.error('Failed to load user chat status:', response.status, response.statusText);
+      }
+    } catch (error) {
+      console.error('Error loading user chat status:', error);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const hasApprovedPayment = paymentVerifications.some(pv => pv.status === 'approved');
+
+  const handleChatWithAstrologer = () => {
+    router.push('/chat/astrologer');
   };
 
   const deleteKundali = (id: string) => {
@@ -191,6 +217,24 @@ export default function ProfilePage() {
               Manage your saved kundalis and account information
             </p>
           </div>
+
+          {/* Chat with Astrologer Button */}
+          {canChatWithAstrologer && (
+            <Card className="p-6 mb-8 bg-gradient-to-r from-amber-500 to-orange-500 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold mb-2">Chat with Astrologer</h2>
+                  <p className="text-amber-100">Get personalized astrological guidance from our expert astrologers</p>
+                </div>
+                <Button
+                  onClick={handleChatWithAstrologer}
+                  className="bg-white text-amber-600 hover:bg-amber-50 font-semibold px-6 py-2"
+                >
+                  Start Chat
+                </Button>
+              </div>
+            </Card>
+          )}
 
           {/* User Info */}
           <Card className="classical-card p-6 mb-8">

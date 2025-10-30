@@ -85,11 +85,12 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2 text-muted-foreground text-sm">
                 <Phone className="w-4 h-4 text-primary" />
-                +91 98765 43210
+                +91 9214556904
               </li>
               <li className="flex items-center gap-2 text-muted-foreground text-sm">
                 <MapPin className="w-4 h-4 text-primary" />
-                Mumbai, India
+                #22/23 16th Main Road, Near Old Konica Garments, <br />
+       'Srigandha Nagar Peenya 2nd Stage, Hegganahalli, Bengaluru 560 091',
               </li>
             </ul>
           </div>

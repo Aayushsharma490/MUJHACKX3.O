@@ -9,6 +9,7 @@ interface User {
   email: string;
   isAdmin: boolean;
   phone?: string;
+  canChatWithAstrologer?: boolean;
 }
 
 interface AuthContextType {

@@ -10,23 +10,29 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { Calendar, Clock, MapPin, User, Mail, Phone, Loader2, CheckCircle } from 'lucide-react';
+import PaymentModal from '@/components/PaymentModal';
+import { Calendar, Clock, MapPin, User, Mail, Phone, Loader2, CheckCircle, Lock, MessageCircle, Phone as PhoneIcon, Video } from 'lucide-react';
 
 export default function PanditBookingPage() {
   const router = useRouter();
+  const [pandits, setPandits] = useState([]);
+  const [selectedPandit, setSelectedPandit] = useState(null);
+  const [selectedMode, setSelectedMode] = useState('');
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
-    location: '',
-    pujaType: '',
-    date: '',
-    time: '',
-    message: ''
+    dateOfBirth: '',
+    timeOfBirth: '',
+    placeOfBirth: '',
+    question: ''
   });
   const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const [bookingAmount, setBookingAmount] = useState(0);
+  const [userId, setUserId] = useState<number | null>(null);
 
   useEffect(() => {
     // Check authentication
@@ -47,11 +53,34 @@ export default function PanditBookingPage() {
           email: userData.email || '',
           phone: userData.phone || ''
         }));
+        setUserId(userData.id || null);
       } catch (e) {
         console.error('Failed to parse user data');
       }
     }
+
+    // Load pandits
+    fetchPandits();
   }, [router]);
+
+  const fetchPandits = async () => {
+    try {
+      const response = await fetch('/api/astrologers/list');
+      const data = await response.json();
+      if (response.ok) {
+        setPandits(data.astrologers || []);
+      }
+    } catch (error) {
+      console.error('Failed to load pandits:', error);
+    }
+  };
+
+  const handleConsultationClick = (pandit: any, mode: string, amount: number) => {
+    setSelectedPandit(pandit);
+    setSelectedMode(mode);
+    setBookingAmount(amount);
+    setShowPaymentModal(true);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,46 +89,53 @@ export default function PanditBookingPage() {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('/api/bookings', {
+      const response = await fetch('/api/consultations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          ...formData,
-          type: 'pandit',
-          status: 'pending'
+          astrologerId: selectedPandit?.id,
+          mode: selectedMode,
+          details: formData
         })
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to create booking');
+        throw new Error(data.error || 'Failed to create consultation request');
       }
 
-      setSubmitted(true);
-      
-      // Reset form after 3 seconds
-      setTimeout(() => {
-        setSubmitted(false);
-        setFormData({
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          location: '',
-          pujaType: '',
-          date: '',
-          time: '',
-          message: ''
-        });
-      }, 3000);
-    } catch (err: any) {
-      setError(err.message || 'Failed to submit booking');
+      // Open payment modal
+      setBookingAmount(bookingAmount);
+      setShowPaymentModal(true);
+    } catch (error) {
+      setError(error.message);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handlePaymentSuccess = (paymentId: string) => {
+    setShowPaymentModal(false);
+    setSubmitted(true);
+
+    // Reset form after 3 seconds
+    setTimeout(() => {
+      setSubmitted(false);
+      setFormData({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        location: '',
+        pujaType: '',
+        date: '',
+        time: '',
+        message: ''
+      });
+    }, 3000);
   };
 
   const pujaTypes = [
@@ -145,12 +181,60 @@ export default function PanditBookingPage() {
           className="text-center mb-12"
         >
           <h1 className="text-5xl font-bold text-cosmic mb-4">
-            Book a Pandit
+            Consult with Expert Astrologers
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Schedule authentic vedic rituals and pujas with experienced pandits
+            Choose your preferred consultation method and get personalized guidance
           </p>
         </motion.div>
+
+        {/* Pandit Selection */}
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          {pandits.map((pandit) => (
+            <Card key={pandit.id} className="p-6 hover:shadow-lg transition-shadow">
+              <div className="text-center mb-4">
+                <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full mx-auto mb-3 flex items-center justify-center">
+                  <User className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-lg font-semibold">{pandit.name}</h3>
+                <p className="text-sm text-muted-foreground">{pandit.specialization}</p>
+                <div className="flex items-center justify-center gap-1 mt-1">
+                  {[...Array(5)].map((_, i) => (
+                    <span key={i} className={`text-sm ${i < Math.floor(pandit.rating || 4) ? 'text-yellow-400' : 'text-gray-300'}`}>★</span>
+                  ))}
+                  <span className="text-sm text-muted-foreground ml-1">({pandit.rating || 4.5})</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Button
+                  onClick={() => handleConsultationClick(pandit, 'chat', 500)}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                  size="sm"
+                >
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  Chat ₹500
+                </Button>
+                <Button
+                  onClick={() => handleConsultationClick(pandit, 'call', 800)}
+                  className="w-full bg-green-600 hover:bg-green-700"
+                  size="sm"
+                >
+                  <Phone className="w-4 h-4 mr-2" />
+                  Call ₹800
+                </Button>
+                <Button
+                  onClick={() => handleConsultationClick(pandit, 'video', 1000)}
+                  className="w-full bg-purple-600 hover:bg-purple-700"
+                  size="sm"
+                >
+                  <Video className="w-4 h-4 mr-2" />
+                  Video ₹1000
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
 
         <Card className="glass-effect p-8 max-w-2xl mx-auto">
           {error && (
@@ -306,6 +390,18 @@ export default function PanditBookingPage() {
           </form>
         </Card>
       </div>
+
+      <PaymentModal
+        open={showPaymentModal}
+        onOpenChange={setShowPaymentModal}
+        amount={bookingAmount}
+        title="Complete Consultation Payment"
+        description="Complete payment to submit your consultation request"
+        onSuccess={handlePaymentSuccess}
+        userId={userId ?? undefined}
+        consultationMode="chat"
+        consultationDetails={formData}
+      />
 
       <Footer />
     </div>

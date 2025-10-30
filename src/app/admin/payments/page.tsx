@@ -21,6 +21,7 @@ interface PaymentVerification {
   userId: number;
   bookingId: number | null;
   subscriptionId: number | null;
+  consultationId: number | null;
   amount: number;
   paymentMethod: string;
   payerName: string;
@@ -37,6 +38,13 @@ interface PaymentVerification {
   user?: {
     name: string;
     email: string;
+  };
+  consultation?: {
+    mode: string;
+    astrologerId: number;
+    astrologer?: {
+      name: string;
+    };
   };
 }
 
@@ -191,6 +199,11 @@ export default function AdminPaymentsPage() {
                       <p className="text-primary mb-1">{payment.user?.email || 'N/A'}</p>
                       <p className="text-sm text-muted-foreground mb-2">
                         Phone: {payment.phoneNumber} • Amount: ₹{payment.amount} • Method: {payment.paymentMethod}
+                        {payment.consultation && (
+                          <span className="ml-2 text-amber-600">
+                            • Consultation: {payment.consultation.mode} with {payment.consultation.astrologer?.name || 'Astrologer'}
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Submitted: {formatDate(payment.createdAt)}
@@ -233,7 +246,7 @@ export default function AdminPaymentsPage() {
                             ) : (
                               <CheckCircle className="w-4 h-4 mr-1" />
                             )}
-                            Approve
+                            Approve Payment
                           </Button>
                           <Button
                             size="sm"
@@ -333,6 +346,15 @@ export default function AdminPaymentsPage() {
                     <CreditCard className="w-4 h-4 text-muted-foreground" />
                     <span className="text-sm">
                       <strong>Transaction ID:</strong> {selectedPayment.transactionId}
+                    </span>
+                  </div>
+                )}
+
+                {selectedPayment.consultation && (
+                  <div className="flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-muted-foreground" />
+                    <span className="text-sm">
+                      <strong>Consultation:</strong> {selectedPayment.consultation.mode} with {selectedPayment.consultation.astrologer?.name || 'Astrologer'}
                     </span>
                   </div>
                 )}

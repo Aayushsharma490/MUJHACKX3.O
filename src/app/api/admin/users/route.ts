@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/db';
+import { db, client } from '@/db';
 import { users, paymentVerifications } from '@/db/schema';
 import { eq, like, or, and, desc } from 'drizzle-orm';
 
@@ -10,8 +10,12 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search');
     const plan = searchParams.get('plan');
     const status = searchParams.get('status');
-    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100);
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const limitParam = searchParams.get('limit') || '50';
+    const offsetValue = parseInt(searchParams.get('offset') || '0');
+    const limit = limitParam === 'all'
+      ? null
+      : Math.min(parseInt(limitParam || '50') || 50, 1000);
+    const offset = Number.isNaN(offsetValue) ? 0 : offsetValue;
 
     // Build where conditions
     let whereConditions = [];
@@ -47,6 +51,7 @@ export async function GET(request: NextRequest) {
         phone: users.phone,
         subscriptionPlan: users.subscriptionPlan,
         isAdmin: users.isAdmin,
+        canChatWithAstrologer: users.canChatWithAstrologer,
         createdAt: users.createdAt,
         paymentVerifications: {
           id: paymentVerifications.id,
@@ -62,15 +67,33 @@ export async function GET(request: NextRequest) {
       ? baseQuery.where(and(...whereConditions))
       : baseQuery;
 
-    const usersWithPayments = await conditionedQuery
-      .orderBy(desc(users.createdAt))
-      .limit(limit)
-      .offset(offset);
+    let paginatedQuery = conditionedQuery.orderBy(desc(users.createdAt));
+
+    if (offset > 0) {
+      paginatedQuery = paginatedQuery.offset(offset);
+    }
+
+    if (limit !== null) {
+      paginatedQuery = paginatedQuery.limit(limit);
+    }
+
+    let result;
+
+    try {
+      result = await paginatedQuery;
+    } catch (error: any) {
+      if (error?.code === 'SQL_INPUT_ERROR' && error.message?.includes('can_chat_with_astrologer')) {
+        await client.execute(`ALTER TABLE users ADD COLUMN can_chat_with_astrologer INTEGER NOT NULL DEFAULT 0`);
+        result = await paginatedQuery;
+      } else {
+        throw error;
+      }
+    }
 
     // Group payment verifications by user
     const userMap = new Map();
 
-    usersWithPayments.forEach(row => {
+    result.forEach(row => {
       if (!userMap.has(row.id)) {
         userMap.set(row.id, {
           id: row.id,
@@ -79,6 +102,7 @@ export async function GET(request: NextRequest) {
           phone: row.phone,
           subscriptionPlan: row.subscriptionPlan,
           isAdmin: row.isAdmin,
+          canChatWithAstrologer: row.canChatWithAstrologer,
           createdAt: row.createdAt,
           paymentVerifications: []
         });
@@ -89,14 +113,14 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    const result = Array.from(userMap.values());
+    const resultArray = Array.from(userMap.values());
 
-    return NextResponse.json(result, { status: 200 });
+    return NextResponse.json(resultArray, { status: 200 });
 
   } catch (error) {
     console.error('GET admin users error:', error);
     return NextResponse.json({
-      error: 'Internal server error: ' + error
+      error: 'Internal server error: ' + error.message
     }, { status: 500 });
   }
 }

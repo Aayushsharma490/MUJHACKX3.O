@@ -116,7 +116,11 @@ export default function KundaliPage() {
         hour: hour24,
         minute: parseInt(formData.minute),
         timezone: 5.5, // Standard for India
-        zodiac: 'Pisces' // Default zodiac
+        zodiac: 'Pisces', // Default zodiac
+        city: formData.place,
+        state: '', // Can be enhanced later if needed
+        latitude: parseFloat(formData.latitude),
+        longitude: parseFloat(formData.longitude)
       };
       const data = await generateKundali(birthDetails);
       setKundaliData(data);
@@ -201,6 +205,14 @@ export default function KundaliPage() {
       setIsExporting(false);
     }
   };
+
+  // Convert 12-hour to 24-hour format for the chart
+  let hour24 = parseInt(formData.hour);
+  if (formData.ampm === 'PM' && hour24 !== 12) {
+    hour24 += 12;
+  } else if (formData.ampm === 'AM' && hour24 === 12) {
+    hour24 = 0;
+  }
 
   return (
     <div className="min-h-screen bg-white" ref={container}>
@@ -372,7 +384,26 @@ export default function KundaliPage() {
               </div>
 
               <div id="kundali-chart" className="result-card">
-                <KundaliChart planets={kundaliData.planets} houses={kundaliData.houses} ascendant={kundaliData.ascendant} />
+                {(() => {
+                  // Convert 12-hour to 24-hour format
+                  let hour24 = parseInt(formData.hour);
+                  if (formData.ampm === 'PM' && hour24 !== 12) {
+                    hour24 += 12;
+                  } else if (formData.ampm === 'AM' && hour24 === 12) {
+                    hour24 = 0;
+                  }
+                  return (
+                    <KundaliChart birthDetails={{
+                      year: parseInt(formData.year),
+                      month: parseInt(formData.month),
+                      day: parseInt(formData.day),
+                      hour: hour24,
+                      minute: parseInt(formData.minute),
+                      latitude: parseFloat(formData.latitude),
+                      longitude: parseFloat(formData.longitude)
+                    }} />
+                  );
+                })()}
               </div>
 
               {/* Basic Details */}

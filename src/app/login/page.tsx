@@ -145,6 +145,12 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-4 text-center text-sm text-gray-600">
+            <Link href="/astrologer/login" className="text-purple-700 hover:underline font-medium">
+              Login as Astrologer
+            </Link>
+          </div>
+
+          <div className="mt-4 text-center text-sm text-gray-600">
             <Link href="/" className="hover:text-amber-700 transition-colors">
               {t('login.backToHome')}
             </Link>

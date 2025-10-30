@@ -6,7 +6,7 @@ const dbConfig: Config = defineConfig({
   out: './drizzle',
   dialect: 'sqlite',
   dbCredentials: {
-    url: 'file:./local.db',
+    url: './local.db',
   },
 });
 

@@ -14,6 +14,8 @@ import Footer from '@/components/Footer';
 interface Pandit {
   id: number;
   name: string;
+  email: string;
+  password?: string;
   specialization: string;
   experience: number;
   languages: string;
@@ -34,6 +36,8 @@ export default function AdminPanditsPage() {
   const [editingPandit, setEditingPandit] = useState<Pandit | null>(null);
   const [formData, setFormData] = useState({
     name: '',
+    email: '',
+    password: '',
     specialization: '',
     experience: 0,
     languages: '',
@@ -118,6 +122,8 @@ export default function AdminPanditsPage() {
     setEditingPandit(pandit);
     setFormData({
       name: pandit.name,
+      email: pandit.email || '',
+      password: '', // Don't populate password for security
       specialization: pandit.specialization,
       experience: pandit.experience,
       languages: pandit.languages,
@@ -145,6 +151,8 @@ export default function AdminPanditsPage() {
   const resetForm = () => {
     setFormData({
       name: '',
+      email: '',
+      password: '',
       specialization: '',
       experience: 0,
       languages: '',
@@ -228,6 +236,27 @@ export default function AdminPanditsPage() {
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="email">Email *</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="password">Password *</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      required={!editingPandit}
+                      placeholder={editingPandit ? "Leave empty to keep current password" : ""}
                     />
                   </div>
                   <div>
@@ -380,6 +409,9 @@ export default function AdminPanditsPage() {
                         <span className="text-muted-foreground">Rating: {pandit.rating}⭐</span>
                         <span className="text-muted-foreground">₹{pandit.pricePerHour}/hr</span>
                       </div>
+                      {pandit.email && (
+                        <p className="text-sm text-muted-foreground mt-1">Email: {pandit.email}</p>
+                      )}
                       {pandit.description && (
                         <p className="text-sm text-muted-foreground mt-2">{pandit.description}</p>
                       )}

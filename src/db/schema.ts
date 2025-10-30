@@ -13,6 +13,7 @@ export const users = sqliteTable('users', {
   subscriptionPlan: text('subscription_plan').notNull().default('free'),
   subscriptionExpiry: text('subscription_expiry'),
   isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+  canChatWithAstrologer: integer('can_chat_with_astrologer', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -79,6 +80,21 @@ export const chatSessions = sqliteTable('chat_sessions', {
   createdAt: text('created_at').notNull(),
 });
 
+// Chat Messages table - Individual messages with file support
+export const chatMessages = sqliteTable('chat_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  sessionId: integer('session_id').notNull().references(() => chatSessions.id),
+  senderId: integer('sender_id').notNull(), // Can be user or astrologer ID
+  senderType: text('sender_type').notNull(), // 'user' or 'astrologer'
+  messageType: text('message_type').notNull().default('text'), // 'text', 'image', 'voice'
+  content: text('content'), // Text content or file path
+  fileUrl: text('file_url'), // For images and voice files
+  fileName: text('file_name'), // Original file name
+  fileSize: integer('file_size'), // File size in bytes
+  timestamp: text('timestamp').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 // Payments table - Payment records
 export const payments = sqliteTable('payments', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -111,6 +127,19 @@ export const paymentVerifications = sqliteTable('payment_verifications', {
   adminNotes: text('admin_notes'),
   verifiedBy: integer('verified_by').references(() => users.id),
   verifiedAt: text('verified_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// Consultations table - Consultation requests with payment verification
+export const consultations = sqliteTable('consultations', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id),
+  astrologerId: integer('astrologer_id').references(() => astrologers.id),
+  mode: text('mode').notNull(), // "chat", "call", "video"
+  paymentStatus: text('payment_status').notNull().default('pending'), // "pending", "verified"
+  requestStatus: text('request_status').notNull().default('waiting_admin'), // "waiting_admin", "approved", "rejected"
+  details: text('details', { mode: 'json' }).notNull(), // Form data: name, DOB, time, place, question
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

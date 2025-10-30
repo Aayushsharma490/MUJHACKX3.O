@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Search, UserCheck, UserX, Edit, Ban, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Search, UserCheck, UserX, Edit, Ban, CheckCircle, XCircle, Loader2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -21,6 +21,7 @@ interface User {
   phone: string | null;
   subscriptionPlan: string;
   isAdmin: boolean;
+  canChatWithAstrologer: boolean;
   createdAt: string;
   paymentVerifications?: {
     id: number;
@@ -44,8 +45,24 @@ export default function AdminUsersPage() {
 
   const fetchUsers = async () => {
     try {
-      // Simplified - no auth header needed
-      const response = await fetch('/api/admin/users');
+      setLoading(true);
+      const token = localStorage.getItem('admin_token');
+
+      if (!token) {
+        router.push('/admin/login');
+        return;
+      }
+
+      const response = await fetch('/api/admin/users?limit=all', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.status === 401) {
+        router.push('/admin/login');
+        return;
+      }
 
       if (!response.ok) {
         throw new Error('Failed to fetch users');
@@ -61,16 +78,29 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleStatusChange = async (userId: number, action: 'ban' | 'unban' | 'promote' | 'demote') => {
+  const handleStatusChange = async (userId: number, action: 'ban' | 'unban' | 'promote' | 'demote' | 'enable_chat' | 'disable_chat') => {
     try {
-      // Simplified - no auth header needed
+      const token = localStorage.getItem('admin_token');
+
+      if (!token) {
+        toast.error('Admin session expired. Please log in again.');
+        router.push('/admin/login');
+        return;
+      }
+
       const response = await fetch(`/api/admin/users/${userId}/status`, {
         method: 'PATCH',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ action })
+        body: JSON.stringify({ action }),
       });
+
+      if (response.status === 401) {
+        router.push('/admin/login');
+        return;
+      }
 
       if (!response.ok) {
         throw new Error('Failed to update user status');
@@ -194,7 +224,7 @@ export default function AdminUsersPage() {
                         </div>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                       {!user.isAdmin && (
                         <Button
                           size="sm"
@@ -226,6 +256,32 @@ export default function AdminUsersPage() {
                         <Ban className="w-4 h-4 mr-1" />
                         Ban User
                       </Button>
+                      <Badge
+                        variant={user.canChatWithAstrologer ? 'default' : 'outline'}
+                        className="flex items-center gap-1"
+                      >
+                        <MessageSquare className="w-3 h-3" />
+                        {user.canChatWithAstrologer ? 'Chat Enabled' : 'Chat Disabled'}
+                      </Badge>
+                      {user.canChatWithAstrologer ? (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleStatusChange(user.id, 'disable_chat')}
+                        >
+                          <XCircle className="w-4 h-4 mr-1" />
+                          Disable Chat
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700"
+                          onClick={() => handleStatusChange(user.id, 'enable_chat')}
+                        >
+                          <CheckCircle className="w-4 h-4 mr-1" />
+                          Enable Chat
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </Card>

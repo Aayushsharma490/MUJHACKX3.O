@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Star, Clock, Upload, Camera, MessageCircle, Phone, Video } from 'lucide-react';
+import { Star, Clock, Upload, Camera, MessageCircle, Phone, Video, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -36,9 +36,21 @@ export default function TalkToAstrologerPage() {
   const { t } = useLanguage();
   const router = useRouter();
 
+  const [selectedPandit, setSelectedPandit] = useState<number | null>(null);
+  const [chatStatus, setChatStatus] = useState<boolean>(false);
+  const [activeSession, setActiveSession] = useState<{ id: number; astrologerId: number; status: string } | null>(null);
+
   useEffect(() => {
     fetchPandits();
-  }, []);
+    if (user?.id) {
+      checkChatStatus();
+    }
+  }, [user, token]);
+
+  const getAuthHeaders = () => {
+    if (!token) return null;
+    return { Authorization: `Bearer ${token}` };
+  };
 
   const fetchPandits = async () => {
     try {
@@ -56,6 +68,39 @@ export default function TalkToAstrologerPage() {
     }
   };
 
+  const checkChatStatus = async () => {
+    try {
+      const response = await fetch(`/api/user/chat-status?userId=${user?.id}`);
+      if (response.ok) {
+        const data = await response.json();
+        setChatStatus(data.canChatWithAstrologer);
+      }
+
+      const headers = getAuthHeaders();
+      if (headers) {
+        const activeSessionResponse = await fetch('/api/chat/astrologer/start', {
+          method: 'GET',
+          headers,
+        });
+
+        if (activeSessionResponse.ok) {
+          const activeData = await activeSessionResponse.json();
+          if (activeData.session) {
+            setActiveSession({
+              id: activeData.session.id,
+              astrologerId: activeData.session.astrologerId,
+              status: activeData.session.status,
+            });
+          } else {
+            setActiveSession(null);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error checking chat status:', error);
+    }
+  };
+
   const handleConnect = (panditId: number, type: 'chat' | 'call' | 'video') => {
     if (!token) {
       toast.error('Please login to connect with a pandit');
@@ -63,8 +108,26 @@ export default function TalkToAstrologerPage() {
       return;
     }
 
-    // Navigate to the specific pandit page with the connection type
-    router.push(`/talk-to-astrologer/${panditId}?type=${type}`);
+    if (type === 'chat' && activeSession) {
+      if (activeSession.astrologerId === panditId && activeSession.status === 'active') {
+        router.push(`/chat/astrologer?astrologer=${panditId}`);
+        return;
+      }
+
+      if (activeSession.status === 'active' && activeSession.astrologerId !== panditId) {
+        toast.error('You already have an active chat session. Please complete it before starting another.');
+        return;
+      }
+    }
+
+    if (type === 'chat' && chatStatus) {
+      router.push(`/chat/astrologer?astrologer=${panditId}`);
+      return;
+    }
+
+    // Set selected pandit and redirect to consultation
+    setSelectedPandit(panditId);
+    router.push(`/consultation?astrologer=${panditId}&type=${type}`);
   };
 
   if (loading || isLoading) {
@@ -153,7 +216,7 @@ export default function TalkToAstrologerPage() {
                     </p>
 
                     <div className="flex flex-wrap gap-1">
-                      {pandit.languages.split(',').map((lang, index) => (
+                      {pandit.languages.split(',').map((lang: string, index: number) => (
                         <Badge key={index} variant="secondary" className="text-xs">
                           {lang.trim()}
                         </Badge>
@@ -162,24 +225,52 @@ export default function TalkToAstrologerPage() {
 
                     <div className="flex items-center justify-between">
                       <div className="text-sm text-gray-600">
-                        <span className="font-medium">₹{pandit.pricePerHour}</span>/hour
+                        <span className="font-medium">₹{pandit.pricePerHour}</span>
                       </div>
                       <Badge variant={pandit.available ? "default" : "secondary"}>
                         {pandit.available ? "Available" : "Busy"}
                       </Badge>
                     </div>
 
-
-
-                    {/* Payment Integration */}
-                    <div className="mt-4 pt-4 border-t border-gray-200">
-                      <Button
-                        onClick={() => router.push('/payment?service=consultation&panditId=' + pandit.id)}
-                        className="w-full bg-amber-600 hover:bg-amber-700"
-                        size="sm"
-                      >
-                        Book Consultation (₹{pandit.pricePerHour}/hour)
-                      </Button>
+                    {/* Consultation Buttons */}
+                    <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => handleConnect(pandit.id, 'chat')}
+                          className={`flex-1 ${activeSession && activeSession.astrologerId === pandit.id && activeSession.status === 'active' ? 'bg-green-600 hover:bg-green-700' : (chatStatus ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-700')} text-white`}
+                          size="sm"
+                          disabled={!chatStatus && (!activeSession || activeSession.astrologerId !== pandit.id)}
+                        >
+                          {activeSession && activeSession.astrologerId === pandit.id && activeSession.status === 'active' ? <MessageCircle className="w-4 h-4 mr-1" /> : (chatStatus ? <MessageCircle className="w-4 h-4 mr-1" /> : <Lock className="w-4 h-4 mr-1" />)}
+                          {activeSession && activeSession.astrologerId === pandit.id && activeSession.status === 'active' ? 'Continue Chat' : (chatStatus ? 'Chat Now' : 'Chat')}
+                        </Button>
+                        <Button
+                          onClick={() => handleConnect(pandit.id, 'call')}
+                          className={`flex-1 ${selectedPandit === pandit.id ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-600 hover:bg-gray-700'} text-white`}
+                          size="sm"
+                          disabled={selectedPandit !== pandit.id}
+                        >
+                          <Phone className="w-4 h-4 mr-1" />
+                          Call
+                        </Button>
+                        <Button
+                          onClick={() => handleConnect(pandit.id, 'video')}
+                          className={`flex-1 ${selectedPandit === pandit.id ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-600 hover:bg-gray-700'} text-white`}
+                          size="sm"
+                          disabled={selectedPandit !== pandit.id}
+                        >
+                          <Video className="w-4 h-4 mr-1" />
+                          Video
+                        </Button>
+                      </div>
+                      {selectedPandit === pandit.id && (
+                        <p className="text-xs text-green-600 text-center font-medium">
+                          Selected for consultation - proceed to payment
+                        </p>
+                      )}
+                      <p className="text-xs text-gray-600 text-center mt-2">
+                        Click on Chat/Call/Video to select and proceed to payment
+                      </p>
                     </div>
                   </div>
                 </CardContent>

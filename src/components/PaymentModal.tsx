@@ -20,6 +20,8 @@ interface PaymentModalProps {
   userId?: number;
   bookingId?: number;
   subscriptionId?: number;
+  consultationMode?: 'chat' | 'call' | 'video';
+  consultationDetails?: any;
 }
 
 export default function PaymentModal({
@@ -32,6 +34,8 @@ export default function PaymentModal({
   userId,
   bookingId,
   subscriptionId,
+  consultationMode,
+  consultationDetails,
 }: PaymentModalProps) {
   const [loading, setLoading] = useState(false);
   const [qrCode, setQrCode] = useState<string>('');
@@ -77,6 +81,25 @@ export default function PaymentModal({
 
     setVerifying(true);
     try {
+      // If this is a consultation payment, create consultation first
+      let consultationId = null;
+      if (consultationMode && consultationDetails) {
+        const consultationResponse = await fetch('/api/consultations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId,
+            type: consultationMode,
+            formData: consultationDetails,
+          }),
+        });
+
+        if (consultationResponse.ok) {
+          const consultationData = await consultationResponse.json();
+          consultationId = consultationData.consultationId;
+        }
+      }
+
       const response = await fetch('/api/payment/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -87,13 +110,14 @@ export default function PaymentModal({
           userId,
           bookingId,
           subscriptionId,
+          consultationId,
           amount,
           paymentDetails,
         }),
       });
 
       if (response.ok) {
-        toast.success('Payment details submitted successfully! Admin will verify your payment and activate your service.', {
+        toast.success('Payment details submitted successfully! Admin will verify your payment and activate your consultation.', {
           icon: <CheckCircle className="w-5 h-5 text-green-500" />,
           duration: 5000,
         });

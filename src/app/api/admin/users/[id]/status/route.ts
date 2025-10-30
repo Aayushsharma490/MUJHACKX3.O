@@ -37,9 +37,9 @@ export async function PATCH(
     const body = await request.json();
     const { action } = body;
 
-    if (!action || !['ban', 'unban', 'promote', 'demote'].includes(action)) {
+    if (!action || !['ban', 'unban', 'promote', 'demote', 'enable_chat', 'disable_chat'].includes(action)) {
       return NextResponse.json({
-        error: 'Invalid action. Must be one of: ban, unban, promote, demote',
+        error: 'Invalid action. Must be one of: ban, unban, promote, demote, enable_chat, disable_chat',
         code: 'INVALID_ACTION'
       }, { status: 400 });
     }
@@ -66,6 +66,14 @@ export async function PATCH(
           }, { status: 400 });
         }
         updateData.isAdmin = false;
+        break;
+
+      case 'enable_chat':
+        updateData.canChatWithAstrologer = true;
+        break;
+
+      case 'disable_chat':
+        updateData.canChatWithAstrologer = false;
         break;
 
       case 'ban':

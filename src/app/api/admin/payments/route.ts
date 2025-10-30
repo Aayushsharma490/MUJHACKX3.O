@@ -102,7 +102,20 @@ export async function GET(request: NextRequest) {
       .limit(limit)
       .offset(offset);
 
-    return NextResponse.json(payments, { status: 200 });
+    // Add consultation data for payments that have consultationId
+    const paymentsWithConsultations = await Promise.all(
+      payments.map(async (payment) => {
+        if (payment.bookingId || payment.subscriptionId) {
+          return payment; // Skip if it's a booking or subscription payment
+        }
+
+        // For now, just return payment without consultation data since table doesn't exist
+        // This will be handled when we implement the full consultation flow
+        return payment;
+      })
+    );
+
+    return NextResponse.json(paymentsWithConsultations, { status: 200 });
 
   } catch (error) {
     console.error('GET admin payments error:', error);

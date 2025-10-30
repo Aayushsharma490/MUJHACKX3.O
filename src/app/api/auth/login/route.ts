@@ -48,7 +48,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       token,
-      user: userWithoutPassword,
+      user: {
+        ...userWithoutPassword,
+        canChatWithAstrologer: user[0].canChatWithAstrologer,
+      },
     });
   } catch (error) {
     console.error('Login error:', error);
