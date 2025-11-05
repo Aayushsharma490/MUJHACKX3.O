@@ -171,24 +171,55 @@ export class VedicAstrologyCalculator {
   }
 
   /**
+   * Create Vedic houses with signs placed counter-clockwise from ascendant
+   */
+  private createVedicHousesCounterClockwise(ascendantSignNumber: number): VedicHouse[] {
+    const vedicHouses: VedicHouse[] = [];
+
+    // Place signs counter-clockwise starting from ascendant
+    for (let house = 1; house <= 12; house++) {
+      // Calculate sign number: ascendant sign + (house - 1), wrapping around 12 signs
+      const signNumber = ((ascendantSignNumber - 1 + (house - 1)) % 12) + 1;
+      const sign = ZODIAC_SIGNS[signNumber - 1];
+      const cusp = (signNumber - 1) * 30 + 15; // Middle of the sign
+
+      vedicHouses.push({
+        number: house,
+        sign,
+        signNumber,
+        cusp,
+        planets: [] // Will be populated later
+      });
+    }
+
+    return vedicHouses;
+  }
+
+  /**
    * Calculate complete Vedic chart
    */
   async calculateVedicChart(birthData: BirthData, ayanamsaType?: number): Promise<VedicChart> {
     // Get Swiss Ephemeris data
     const swissData = await swissEphemeris.calculate(birthData, ayanamsaType);
 
-    // Convert ascendant to sidereal
-    const ascendantSidereal = swissEphemeris.tropicalToSidereal(swissData.ascendant, swissData.ayanamsa);
-    const { sign: ascendantSign, signNumber: ascendantSignNumber } = this.getZodiacSign(ascendantSidereal);
-    const { nakshatra: ascendantNakshatra, pada: ascendantPada } = this.getNakshatra(ascendantSidereal);
+    // Calculate actual ascendant from Swiss Ephemeris data
+    const ascendantDegree = swissData.ascendant;
+    const ascendantSignNumber = Math.floor(ascendantDegree / 30) + 1;
+    const ascendantSign = ZODIAC_SIGNS[ascendantSignNumber - 1];
+    const { nakshatra: ascendantNakshatra, pada: ascendantPada } = this.getNakshatra(ascendantDegree);
 
-    // Convert planets to Vedic format
+    // Convert planets to Vedic format with actual ascendant
     const vedicPlanets = swissData.planets.map(planet =>
-      this.convertToVedicPlanet(planet, swissData.ayanamsa, ascendantSidereal)
+      this.convertToVedicPlanet(planet, swissData.ayanamsa, ascendantDegree)
     );
 
-    // Create houses
-    const vedicHouses = this.createVedicHouses(swissData.houses, vedicPlanets);
+    // Create houses with signs placed counter-clockwise from ascendant
+    const vedicHouses = this.createVedicHousesCounterClockwise(ascendantSignNumber);
+
+    // Assign planets to houses
+    vedicHouses.forEach(house => {
+      house.planets = vedicPlanets.filter(planet => planet.house === house.number);
+    });
 
     return {
       planets: vedicPlanets,
@@ -196,10 +227,10 @@ export class VedicAstrologyCalculator {
       ascendant: {
         sign: ascendantSign,
         signNumber: ascendantSignNumber,
-        degree: ascendantSidereal,
+        degree: ascendantDegree,
         nakshatra: ascendantNakshatra,
         pada: ascendantPada,
-        fullDegree: ascendantSidereal
+        fullDegree: ascendantDegree
       },
       ayanamsa: swissData.ayanamsa,
       julianDay: swissData.julianDay

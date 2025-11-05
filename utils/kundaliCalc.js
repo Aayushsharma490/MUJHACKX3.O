@@ -1,26 +1,22 @@
 // utils/kundaliCalc.js
-// Complete Vedic Astrology Calculation Engine
-// Uses astronomia library for accurate planetary positions
-// Includes: Planets, Ascendant, Nakshatras, Houses, Vimshottari Dasha
-
-import { julian, solar, moonposition, planetposition } from "astronomia";
-// Import planet data from astronomia (default export)
-import planetdata from "astronomia/data";
+import { julian, solar, moonposition, planetposition, sidereal } from "astronomia";
+import vsop87Bearth from "../node_modules/astronomia/data/vsop87Bearth.js";
+import vsop87Bmercury from "../node_modules/astronomia/data/vsop87Bmercury.js";
+import vsop87Bvenus from "../node_modules/astronomia/data/vsop87Bvenus.js";
+import vsop87Bmars from "../node_modules/astronomia/data/vsop87Bmars.js";
+import vsop87Bjupiter from "../node_modules/astronomia/data/vsop87Bjupiter.js";
+import vsop87Bsaturn from "../node_modules/astronomia/data/vsop87Bsaturn.js";
 
 /*
-  Complete Kundali Calculation Functions:
-  - getJDEFromDate: Julian Date Epoch from JS Date (UTC)
-  - getPlanetLongitudes: Ecliptic longitudes for all planets + Rahu/Ketu
-  - getAscendant: Lagna calculation using sidereal time
-  - getRashi: Zodiac sign from degree
-  - getNakshatra: Nakshatra with pada calculation
-  - getHouseForDegree: House placement for planets
-  - computeVimshottari: Complete Mahadasha sequence with dates
-  - generateKundali: Main function to generate complete Kundali data
+  Helper functions:
+  - getJDFromDate: returns JDE (julian Date epoch) from JS Date + timezone offset (hours)
+  - getPlanetLongitudes: returns ecliptic longitudes (degrees 0..360) for Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Rahu/Ketu (approx)
+  - getAscendant: compute ascendant (Lagna) degree using sidereal/local sidereal time approximate method
+  - getRashi, getNakshatra etc.
+  - computeVimshottari: compute mahadasha sequence with start/end years based on moon nakshatra fractional progress
 */
 
 const toDegrees = rad => (rad * 180) / Math.PI;
-const toRadians = deg => (deg * Math.PI) / 180;
 const normalize360 = d => ((d % 360) + 360) % 360;
 
 // Julian / JDE conversion using astronomia
@@ -34,7 +30,7 @@ export function getPlanetLongitudes(date /* JS Date UTC */) {
   const jde = getJDEFromDate(date);
 
   // Earth used for apparent Sun
-  const earth = new planetposition.Planet(planetdata.earth);
+  const earth = new planetposition.Planet(vsop87Bearth);
 
   // Sun
   const sunPos = solar.apparentVSOP87(earth, jde);
@@ -45,11 +41,11 @@ export function getPlanetLongitudes(date /* JS Date UTC */) {
   const moonLon = normalize360(moonPos.lon * 180 / Math.PI);
 
   // Planets via planetposition
-  const merc = new planetposition.Planet(planetdata.mercury);
-  const venus = new planetposition.Planet(planetdata.venus);
-  const mars = new planetposition.Planet(planetdata.mars);
-  const jup = new planetposition.Planet(planetdata.jupiter);
-  const sat = new planetposition.Planet(planetdata.saturn);
+  const merc = new planetposition.Planet(vsop87Bmercury);
+  const venus = new planetposition.Planet(vsop87Bvenus);
+  const mars = new planetposition.Planet(vsop87Bmars);
+  const jup = new planetposition.Planet(vsop87Bjupiter);
+  const sat = new planetposition.Planet(vsop87Bsaturn);
 
   const mercPos = merc.position(jde);
   const venusPos = venus.position(jde);
@@ -84,19 +80,17 @@ export function getPlanetLongitudes(date /* JS Date UTC */) {
 }
 
 // Compute Greenwich Mean Sidereal Time (in hours) from JDE
-// Using astronomia sidereal module
-import * as sid from "astronomia/sidereal";
+// Using astronomia sidereal.mean
+import { sidereal as sid } from "astronomia";
 export function getGMSTHours(date /* JS Date UTC */) {
   const jde = getJDEFromDate(date);
-  // astronomia sidereal.mean returns seconds (0-86400)
-  const gmstSeconds = sid.mean(jde);
-  const gmstHours = gmstSeconds / 3600; // convert to hours
-  return ((gmstHours % 24) + 24) % 24;
+  // astronomia provides sidereal.mean
+  const gmst = sid.mean(jde); // returns hours (0-24)
+  return ((gmst % 24) + 24) % 24;
 }
 
 // Compute Ascendant (Lagna) in ecliptic longitude degrees
-// Parameters: date (JS Date UTC), latitude (degrees), longitude (degrees)
-export function getAscendant(date, latitude, longitude) {
+export function getAscendant(date /* JS Date UTC */, latitude /* deg */, longitude /* deg */) {
   // Steps:
   // - compute Local Sidereal Time (hours)
   const gmst = getGMSTHours(date);
@@ -136,24 +130,10 @@ export const nakshatras = [
   "Mula","Purva Ashadha","Uttara Ashadha","Shravana","Dhanishta","Shatabhisha",
   "Purva Bhadrapada","Uttara Bhadrapada","Revati"
 ];
-
-// Get Nakshatra with Pada (quarter) information
 export function getNakshatra(deg) {
-  const normalizedDeg = normalize360(deg);
-  const nakshatraSpan = 360 / 27; // 13.333... degrees per nakshatra
-  const index = Math.floor(normalizedDeg / nakshatraSpan);
-  const fraction = (normalizedDeg % nakshatraSpan) / nakshatraSpan; // 0..1 within nakshatra
-
-  // Calculate Pada (1-4) - each nakshatra has 4 padas
-  const pada = Math.floor(fraction * 4) + 1;
-
-  return {
-    name: nakshatras[index % 27],
-    index: index % 27,
-    fraction,
-    pada,
-    degree: normalizedDeg % nakshatraSpan // degree within nakshatra
-  };
+  const index = Math.floor(normalize360(deg) / (360 / 27));
+  const fraction = (normalize360(deg) % (360 / 27)) / (360 / 27); // 0..1 within nakshatra
+  return { name: nakshatras[index], index, fraction };
 }
 
 // Houses: map planet deg to house number (1..12) with first house = ascendant
@@ -263,68 +243,23 @@ export function generateKundali(dobLocal /* object with fields or JS Date */, la
   const planets = getPlanetLongitudes(dateUtc);
   const asc = getAscendant(dateUtc, lat, lon);
 
-  // build result with complete information
-  const planetEntries = Object.entries(planets).map(([p, deg]) => {
-    const nakInfo = getNakshatra(deg);
-    return {
-      planet: p,
-      longitude: +deg.toFixed(6),
-      degree: +(deg % 30).toFixed(6), // degree within sign (0-30)
-      rashi: getRashi(deg),
-      nakshatra: nakInfo.name,
-      nakIndex: nakInfo.index,
-      nakFraction: +nakInfo.fraction.toFixed(6),
-      pada: nakInfo.pada,
-      house: getHouseForDegree(deg, asc)
-    };
-  });
+  // build result
+  const planetEntries = Object.entries(planets).map(([p, deg]) => ({
+    planet: p,
+    degree: +deg.toFixed(6),
+    rashi: getRashi(deg),
+    nakshatra: getNakshatra(deg).name,
+    nakIndex: getNakshatra(deg).index,
+    nakFraction: +getNakshatra(deg).fraction.toFixed(6),
+    house: getHouseForDegree(deg, asc)
+  }));
 
   // dasha computed using Moon degree
   const dashas = computeVimshottari(dateUtc, planets.Moon);
 
-  // Calculate house cusps (equal house system from ascendant)
-  const houses = [];
-  for (let i = 0; i < 12; i++) {
-    const cuspDeg = normalize360(asc + (i * 30));
-    houses.push({
-      house: i + 1,
-      cusp: +cuspDeg.toFixed(6),
-      rashi: getRashi(cuspDeg),
-      lord: getHouseLord(getRashi(cuspDeg))
-    });
-  }
-
   return {
     planets: planetEntries,
-    ascendant: {
-      degree: +asc.toFixed(6),
-      rashi: getRashi(asc),
-      nakshatra: getNakshatra(asc).name,
-      pada: getNakshatra(asc).pada,
-      house: 1
-    },
-    houses,
-    dashas,
-    birthDate: dateUtc.toISOString(),
-    location: { latitude: lat, longitude: lon }
+    ascendant: { degree: +asc.toFixed(6), rashi: getRashi(asc), house: 1 },
+    dashas
   };
-}
-
-// Get house lord (ruling planet) for each rashi
-export function getHouseLord(rashi) {
-  const lords = {
-    "Aries": "Mars",
-    "Taurus": "Venus",
-    "Gemini": "Mercury",
-    "Cancer": "Moon",
-    "Leo": "Sun",
-    "Virgo": "Mercury",
-    "Libra": "Venus",
-    "Scorpio": "Mars",
-    "Sagittarius": "Jupiter",
-    "Capricorn": "Saturn",
-    "Aquarius": "Saturn",
-    "Pisces": "Jupiter"
-  };
-  return lords[rashi] || "Unknown";
 }

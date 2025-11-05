@@ -1,65 +1,24 @@
-# Kundali API Integration with Vedastro - Implementation Plan
+# Kundali Platform - Task Implementation
 
-## Current Status
-- Kundali generation is handled client-side in astrologyApi.ts
-- Need to integrate Vedastro API for accurate planetary data
-- Need to create North Indian style chart rendering
+## Current Task: Fix Birth City Error & Implement North Indian Kundali Chart
 
-## Tasks
+### Status: In Progress
 
-### 1. Create API Route for Kundali Generation
-- [ ] Create `src/app/api/kundali/generate/route.ts`
-- [ ] Implement POST handler that accepts birth details
-- [ ] Fetch data from Vedastro API: https://vedastro.org/CalculatePlanetPositions
-- [ ] Transform Vedastro response to our KundaliData format
-- [ ] Add proper error handling and validation
+### Tasks:
+- [ ] Modify astrologyApi.ts to make city optional (remove validation error)
+- [ ] Update page.tsx to use NorthIndianKundali component instead of KundaliChart
+- [ ] Enhance NorthIndianKundali.tsx for accurate planet positioning within houses
+- [ ] Improve chart responsiveness and dynamic scaling
+- [ ] Test kundali generation without city parameter
+- [ ] Verify North Indian chart renders correctly with proper planet positions
 
-### 2. Update astrologyApi.ts
-- [ ] Modify `generateKundali` function to call the new API endpoint
-- [ ] Remove local calculations, use server-side API
-- [ ] Update error handling for API calls
+### Files to Edit:
+- src/lib/astrologyApi.ts
+- src/app/kundali/page.tsx
+- src/components/NorthIndianKundali.tsx
 
-### 3. Update KundaliChart Component
-- [ ] Modify `src/components/KundaliChart.tsx` for North Indian style
-- [ ] Implement rotated diamond layout (45-degree rotation)
-- [ ] Position planets correctly in houses
-- [ ] Add proper styling for traditional look
-
-### 4. Update Frontend Integration
-- [ ] Verify `src/app/kundali/page.tsx` works with new API
-- [ ] Test data flow from API to chart component
-- [ ] Ensure proper loading states and error handling
-
-### 5. Testing and Validation
-- [ ] Test API endpoint with sample birth data
-- [ ] Verify chart renders correctly
-- [ ] Test error scenarios (invalid dates, API failures)
-- [ ] Ensure responsive design works
-
-## API Endpoint Details
-- **URL**: `/api/kundali/generate`
-- **Method**: POST
-- **Request Body**:
-```json
-{
-  "name": "string",
-  "day": number,
-  "month": number,
-  "year": number,
-  "hour": number,
-  "minute": number,
-  "latitude": number,
-  "longitude": number
-}
-```
-
-## Vedastro API Details
-- **URL**: https://vedastro.org/CalculatePlanetPositions
-- **Parameters**: year, month, day, hour, minute, second, latitude, longitude
-- **Response**: Planet positions in signs
-
-## North Indian Chart Layout
-- Diamond shape rotated 45 degrees
-- Houses numbered 1-12 in traditional order
-- Planets displayed in their respective houses
-- Traditional color scheme and styling
+### Notes:
+- Error occurs when birth city is empty in generateKundali function
+- Current chart uses diamond layout, need to switch to traditional North Indian style
+- Planets currently positioned on lines instead of proper house positions
+- Need to make chart more dynamic and responsive

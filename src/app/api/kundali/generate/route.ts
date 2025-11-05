@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateKundali } from '../../../../utils/kundaliCalc.js';
+import { generateKundali } from '../../../../../utils/kundaliCalcServer.js';
 
 // Our Kundali data interfaces
 interface Planet {
@@ -65,6 +65,7 @@ interface KundaliData {
 
 // Zodiac signs mapping
 const ZODIAC_SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+const rashiNames = ZODIAC_SIGNS; // Alias for compatibility
 
 // Nakshatra data
 const nakshatraList = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishta', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
@@ -76,7 +77,14 @@ export async function POST(request: NextRequest) {
     const { name, day, month, year, hour, minute, latitude, longitude } = body;
 
     // Validate required fields
-    if (!name || !day || !month || !year || !hour || !minute || latitude === undefined || longitude === undefined) {
+    if (name === undefined || name === null ||
+        day === undefined || day === null ||
+        month === undefined || month === null ||
+        year === undefined || year === null ||
+        hour === undefined || hour === null ||
+        minute === undefined || minute === null ||
+        latitude === undefined || latitude === null ||
+        longitude === undefined || longitude === null) {
       return NextResponse.json(
         { error: 'Missing required fields: name, day, month, year, hour, minute, latitude, longitude' },
         { status: 400 }
@@ -121,12 +129,19 @@ export async function POST(request: NextRequest) {
         benefic: ['Jupiter', 'Venus', 'Mercury', 'Moon'].includes(p.planet),
         longitude: p.degree
       })),
-      houses: kundaliData.planets.map(p => ({
-        house: p.house,
-        sign: p.rashi,
-        lord: 'Unknown', // Simplified
-        degree: p.degree
-      })),
+      houses: Array.from({ length: 12 }, (_, i) => {
+        const houseNum = i + 1;
+        const ascIndex = rashiNames.indexOf(kundaliData.ascendant.rashi);
+        const signIndex = (ascIndex + i) % 12;
+        const sign = rashiNames[signIndex];
+        const houseLords = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+        return {
+          house: houseNum,
+          sign: sign,
+          lord: houseLords[signIndex],
+          degree: houseNum === 1 ? kundaliData.ascendant.degree : 0 // Only ascendant has specific degree
+        };
+      }),
       nakshatras: {
         sun: {
           name: kundaliData.planets.find(p => p.planet === 'Sun')?.nakshatra || 'Unknown',

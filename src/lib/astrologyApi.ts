@@ -109,83 +109,6 @@ const nakshatraLords = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter
 // Accurate Vedic Astrology using Swiss Ephemeris
 import { vedicAstrology, type VedicChart, type VedicPlanet } from './vedicAstrology';
 
-// Convert Vedastro API response to our VedicChart format
-function convertVedastroToVedicChart(apiData: any, birthDetails: BirthDetails): VedicChart {
-  // Parse the API response and convert to our format
-  // This is a simplified conversion - in practice, you'd need to map all the fields properly
-
-  const planets: VedicPlanet[] = [];
-  const houses: any[] = [];
-
-  // Zodiac signs mapping for sign numbers
-  const zodiacSigns = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
-
-  // Extract planets from API response
-  if (apiData.Planets && Array.isArray(apiData.Planets)) {
-    apiData.Planets.forEach((planetData: any) => {
-      const sign = planetData.Sign || 'Aries';
-      const signNumber = zodiacSigns.indexOf(sign) + 1;
-      const longitude = planetData.Longitude || 0;
-
-      // Calculate nakshatra number (simplified)
-      const nakshatraNumber = Math.floor((longitude % 360) / (360 / 27)) + 1;
-
-      const planet: VedicPlanet = {
-        name: planetData.Name || 'Unknown',
-        tropicalLongitude: longitude, // Assuming API provides sidereal, but we need tropical for conversion
-        siderealLongitude: longitude,
-        house: planetData.House || 1,
-        sign,
-        signNumber,
-        nakshatra: planetData.Nakshatra || 'Ashwini',
-        nakshatraNumber,
-        pada: planetData.Pada || 1,
-        isRetrograde: planetData.IsRetrograde || false,
-        fullDegree: planetData.Degree || 0,
-        strength: {
-          strength: 'Average', // Default strength
-          shadbala: 500, // Default shadbala
-          benefic: ['Jupiter', 'Venus', 'Mercury', 'Moon'].includes(planetData.Name)
-        }
-      };
-      planets.push(planet);
-    });
-  }
-
-  // Extract houses from API response
-  if (apiData.Houses && Array.isArray(apiData.Houses)) {
-    apiData.Houses.forEach((houseData: any, index: number) => {
-      houses.push({
-        number: index + 1,
-        sign: houseData.Sign || 'Aries',
-        cusp: houseData.Cusp || 0
-      });
-    });
-  }
-
-  // Extract ascendant
-  const ascendantSign = apiData.Ascendant?.Sign || 'Aries';
-  const ascendantSignNumber = zodiacSigns.indexOf(ascendantSign) + 1;
-  const ascendantDegree = apiData.Ascendant?.Degree || 0;
-
-  const ascendant = {
-    sign: ascendantSign,
-    signNumber: ascendantSignNumber,
-    degree: ascendantDegree,
-    nakshatra: apiData.Ascendant?.Nakshatra || 'Ashwini',
-    pada: apiData.Ascendant?.Pada || 1,
-    fullDegree: apiData.Ascendant?.Degree || 0
-  };
-
-  return {
-    planets,
-    houses,
-    ascendant,
-    ayanamsa: apiData.Ayanamsa || 0,
-    julianDay: apiData.JulianDay || 0
-  };
-}
-
 export async function generateKundali(birthDetails: BirthDetails): Promise<KundaliData> {
   // Simulate API call with FASTER response
   await new Promise((resolve) => setTimeout(resolve, 500));
@@ -207,9 +130,11 @@ export async function generateKundali(birthDetails: BirthDetails): Promise<Kunda
     throw new Error('Invalid birth time provided');
   }
 
-  // Validate location
+  // Validate location - make city optional, use default if not provided
   if (!birthDetails.city || birthDetails.city.trim() === '') {
-    throw new Error('Birth city is required for kundali generation');
+    birthDetails.city = 'Delhi'; // Default city for calculations
+    birthDetails.latitude = 28.6139; // Default latitude for Delhi
+    birthDetails.longitude = 77.2090; // Default longitude for Delhi
   }
 
   if (!Number.isFinite(birthDetails.latitude) || !Number.isFinite(birthDetails.longitude)) {
@@ -259,56 +184,26 @@ export async function generateKundali(birthDetails: BirthDetails): Promise<Kunda
   const numerology = calculateNumerology(birthDetails.name, birthDate.toISOString().split('T')[0]);
   console.log('Numerology calculated:', numerology);
 
-  // Fetch real-time planetary data from Vedastro.org API
-  let vedicChart: VedicChart;
-  try {
-    // Format date for Vedastro API
-    const birthDate = new Date(birthDetails.year, birthDetails.month - 1, birthDetails.day, birthDetails.hour, birthDetails.minute);
-    const dateStr = birthDate.toISOString().split('T')[0];
-    const timeStr = birthDetails.hour.toString().padStart(2, '0') + ':' + birthDetails.minute.toString().padStart(2, '0') + ':00';
+  // Use local astronomical calculations for accurate, dynamic results
+  console.log('Calculating Vedic chart using local astronomical engine for:', {
+    date: `${birthDetails.year}-${birthDetails.month}-${birthDetails.day}`,
+    time: `${birthDetails.hour}:${birthDetails.minute}`,
+    location: `${latitude}, ${longitude}`
+  });
 
-    // Vedastro API endpoint for horoscope calculation
-    const apiUrl = `https://api.vedastro.org/Calculate/Horoscope/${dateStr}/${timeStr}/${latitude}/${longitude}`;
+  const vedicChart = await vedicAstrology.calculateVedicChart({
+    year: birthDetails.year,
+    month: birthDetails.month,
+    day: birthDetails.day,
+    hour: birthDetails.hour,
+    minute: birthDetails.minute,
+    second: 0,
+    latitude: latitude,
+    longitude: longitude,
+    timezone: birthDetails.timezone
+  });
 
-    console.log('Fetching data from Vedastro API:', apiUrl);
-
-    const response = await fetch(apiUrl, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json'
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`Vedastro API error: ${response.status} ${response.statusText}`);
-    }
-
-    const apiData = await response.json();
-    console.log('Vedastro API response received');
-
-    // Convert Vedastro API response to our VedicChart format
-    vedicChart = convertVedastroToVedicChart(apiData, birthDetails);
-
-    console.log('Vedic chart converted successfully');
-  } catch (error) {
-    console.error('Failed to fetch from Vedastro API:', error);
-    // Fallback to local calculations if API fails
-    console.log('Falling back to local Swiss Ephemeris calculations');
-
-    vedicChart = await vedicAstrology.calculateVedicChart({
-      year: birthDetails.year,
-      month: birthDetails.month,
-      day: birthDetails.day,
-      hour: birthDetails.hour,
-      minute: birthDetails.minute,
-      second: 0,
-      latitude: latitude,
-      longitude: longitude,
-      timezone: birthDetails.timezone
-    });
-    console.log('Fallback Vedic chart calculated successfully');
-  }
+  console.log('Vedic chart calculated successfully with dynamic planetary positions');
 
   // Map Vedic planets to our format
   const planets: Planet[] = vedicChart.planets.map((vedicPlanet) => {

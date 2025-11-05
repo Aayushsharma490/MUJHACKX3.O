@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ChatBot from '@/components/ChatBot';
-import KundaliChart from '@/components/KundaliChart';
+import NorthIndianKundali from '@/components/NorthIndianKundali';
 import { Loader2, Star, Sun, Moon, Download, Save, Calendar, TrendingUp, Award, Activity, Heart, BookOpen, Briefcase, Users } from 'lucide-react';
 import { generateKundali, type BirthDetails, type KundaliData } from '@/lib/astrologyApi';
 import { indianCities, type IndianCity } from '@/lib/locations'; // Import the city data
@@ -34,6 +34,7 @@ export default function KundaliPage() {
     place: '',
     latitude: '',
     longitude: '',
+    timezone: '+05:30', // Default IST
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -82,7 +83,35 @@ export default function KundaliPage() {
         place: city.city,
         latitude: city.latitude.toString(),
         longitude: city.longitude.toString(),
+        timezone: city.timezone || '+05:30',
       });
+    }
+  };
+
+  const fetchCoordinates = async (cityName: string) => {
+    if (!cityName.trim()) return;
+
+    try {
+      // Use Nominatim API for geocoding (free, no API key required)
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cityName)}&limit=1&countrycodes=IN`
+      );
+      const data = await response.json();
+
+      if (data && data.length > 0) {
+        const { lat, lon } = data[0];
+        setFormData({
+          ...formData,
+          latitude: parseFloat(lat).toFixed(6),
+          longitude: parseFloat(lon).toFixed(6),
+        });
+        toast.success('Coordinates auto-filled from location');
+      } else {
+        toast.error('Could not find coordinates for this location. Please enter manually.');
+      }
+    } catch (error) {
+      console.error('Geocoding error:', error);
+      toast.error('Failed to fetch coordinates. Please enter manually.');
     }
   };
 
@@ -118,7 +147,6 @@ export default function KundaliPage() {
         timezone: 5.5, // Standard for India
         zodiac: 'Pisces', // Default zodiac
         city: formData.place,
-        state: '', // Can be enhanced later if needed
         latitude: parseFloat(formData.latitude),
         longitude: parseFloat(formData.longitude)
       };
@@ -205,14 +233,6 @@ export default function KundaliPage() {
       setIsExporting(false);
     }
   };
-
-  // Convert 12-hour to 24-hour format for the chart
-  let hour24 = parseInt(formData.hour);
-  if (formData.ampm === 'PM' && hour24 !== 12) {
-    hour24 += 12;
-  } else if (formData.ampm === 'AM' && hour24 === 12) {
-    hour24 = 0;
-  }
 
   return (
     <div className="min-h-screen bg-white" ref={container}>
@@ -324,7 +344,11 @@ export default function KundaliPage() {
                         type="text"
                         placeholder="Enter city or village name"
                         value={formData.place}
-                        onChange={(e) => setFormData({ ...formData, place: e.target.value })}
+                        onChange={(e) => {
+                          const cityName = e.target.value;
+                          setFormData({ ...formData, place: cityName });
+                          fetchCoordinates(cityName);
+                        }}
                         required
                       />
                     </div>
@@ -384,26 +408,17 @@ export default function KundaliPage() {
               </div>
 
               <div id="kundali-chart" className="result-card">
-                {(() => {
-                  // Convert 12-hour to 24-hour format
-                  let hour24 = parseInt(formData.hour);
-                  if (formData.ampm === 'PM' && hour24 !== 12) {
-                    hour24 += 12;
-                  } else if (formData.ampm === 'AM' && hour24 === 12) {
-                    hour24 = 0;
-                  }
-                  return (
-                    <KundaliChart birthDetails={{
-                      year: parseInt(formData.year),
-                      month: parseInt(formData.month),
-                      day: parseInt(formData.day),
-                      hour: hour24,
-                      minute: parseInt(formData.minute),
-                      latitude: parseFloat(formData.latitude),
-                      longitude: parseFloat(formData.longitude)
-                    }} />
-                  );
-                })()}
+                <NorthIndianKundali
+                  planets={kundaliData.planets.map(p => ({
+                    name: p.name,
+                    degree: p.degree,
+                    rashi: p.sign,
+                    house: p.house
+                  }))}
+                  houses={kundaliData.houses.map(h => ({
+                    rashi: h.sign
+                  }))}
+                />
               </div>
 
               {/* Basic Details */}
